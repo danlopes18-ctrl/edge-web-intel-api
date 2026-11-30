@@ -193,6 +193,70 @@ export async function crawlMarkdown(rawUrl) {
 // ============================================================================
 // ENGINE 3: GitHub Organization & Repo Velocity / AI-Adoption Intelligence
 // ============================================================================
+async function scrapeGithubOrgFallback(org, t0) {
+  const pageRes = await safeFetch(`https://github.com/${org}`, { timeoutMs: 9000 });
+  if (pageRes.response.status === 404) {
+    throw new HttpError(`GitHub user or organization '${org}' not found.`, 404, 404);
+  }
+  if (pageRes.response.status !== 200) {
+    throw new HttpError(`GitHub lookup temporarily rate-limited (upstream HTTP ${pageRes.response.status}) for '${org}'.`, 429, pageRes.response.status);
+  }
+  const html = pageRes.text;
+  const metaDesc = (html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i) || [])[1] || "";
+  const ogTitle = (html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) || [])[1] || org;
+  const name = decodeEntities(ogTitle.replace(/\s*\(@?[^)]+\)\s*$/i, "").replace(/\s*·\s*GitHub.*$/i, "").trim()) || org;
+  const bio = decodeEntities(metaDesc.replace(/\s*-\s*GitHub.*$/i, "").trim()) || null;
+  const blogMatch = html.match(/itemprop=["']url["'][^>]*href=["'](https?:\/\/[^"']+)["']/i) || html.match(/rel=["']nofollow me["'][^>]*href=["'](https?:\/\/[^"']+)["']/i);
+  const locMatch = html.match(/itemprop=["']homeLocation["'][^>]*>[\s\S]*?<span[^>]*>([^<]+)<\/span>/i);
+
+  const repoRegex = new RegExp(`href=["']\\/${org}\\/([a-zA-Z0-9._-]+)["'][^>]*itemprop=["']name codeRepository["']`, "gi");
+  const seenRepos = new Set();
+  const topRepos = [];
+  let m;
+  while ((m = repoRegex.exec(html)) !== null && topRepos.length < 8) {
+    const rname = m[1];
+    if (seenRepos.has(rname)) continue;
+    seenRepos.add(rname);
+    topRepos.push({
+      name: rname,
+      url: `https://github.com/${org}/${rname}`,
+      stars: null,
+      forks: null,
+      language: null,
+      pushedAt: null,
+      description: null
+    });
+  }
+
+  const aiSignals = new Set();
+  const lowBlob = `${bio || ""} ${topRepos.map(r => r.name).join(" ")}`.toLowerCase();
+  for (const kw of ["mcp", "llm", "ai-agent", "rag", "openai", "claude", "n8n", "langchain", "vector", "ai"]) {
+    if (lowBlob.includes(kw)) aiSignals.add(kw);
+  }
+
+  return {
+    org,
+    type: html.includes("orghead") || html.includes("organization-avatar") ? "Organization" : "User",
+    name,
+    bio,
+    blog: blogMatch ? blogMatch[1] : null,
+    location: locMatch ? decodeEntities(locMatch[1].trim()) : null,
+    email: null,
+    followers: null,
+    publicRepos: topRepos.length || null,
+    source: "github-web-fallback",
+    latencyMs: Date.now() - t0,
+    intelligence: {
+      velocityScore: Math.min(100, topRepos.length * 8 + aiSignals.size * 8),
+      recentlyActiveRepos30d: topRepos.length,
+      sampledTopStars: null,
+      topLanguages: [],
+      aiAdoptionSignals: [...aiSignals]
+    },
+    topRepos
+  };
+}
+
 export async function inspectGithubOrg(orgInput, githubToken = "") {
   const t0 = Date.now();
   const org = String(orgInput || "")
@@ -214,7 +278,7 @@ export async function inspectGithubOrg(orgInput, githubToken = "") {
     throw new HttpError(`GitHub user or organization '${org}' not found.`, 404, 404);
   }
   if (profRes.response.status === 403 || profRes.response.status === 429) {
-    throw new HttpError(`GitHub API rate limit reached (upstream HTTP ${profRes.response.status}) for '${org}'. Retry shortly.`, 429, profRes.response.status);
+    return await scrapeGithubOrgFallback(org, t0);
   }
   if (profRes.response.status !== 200) {
     throw new HttpError(`GitHub lookup could not be processed (upstream HTTP ${profRes.response.status}) for '${org}'.`, 422, profRes.response.status);

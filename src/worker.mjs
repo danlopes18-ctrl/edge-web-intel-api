@@ -113,7 +113,7 @@ export default {
       });
     }
     if (p === "/health") {
-      return jsonResponse({ ok: true, service: "edge-web-intel-api", version: "1.1.1", endpoints: 7, timestamp: new Date().toISOString() });
+      return jsonResponse({ ok: true, service: "edge-web-intel-api", version: "1.1.2", endpoints: 7, timestamp: new Date().toISOString() });
     }
     if (p === "/openapi.json") {
       return jsonResponse(buildOpenApiSpec(urlObj.origin));
@@ -145,7 +145,27 @@ export default {
         return jsonResponse(await crawlMarkdown(params.url));
       }
       if (p === "/v1/github-org") {
-        return jsonResponse(await inspectGithubOrg(params.org || params.url, env.GITHUB_TOKEN || ""));
+        const orgParam = String(params.org || params.url || "").trim().toLowerCase();
+        const edgeCache = typeof caches !== "undefined" ? caches.default : null;
+        const cacheKey = edgeCache && orgParam ? new Request(`https://edge-cache.internal/v1/github-org?org=${encodeURIComponent(orgParam)}`) : null;
+        if (cacheKey) {
+          const cached = await edgeCache.match(cacheKey);
+          if (cached) return cached;
+        }
+        const data = await inspectGithubOrg(params.org || params.url, env.GITHUB_TOKEN || "");
+        const res = new Response(JSON.stringify(data, null, 2), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=600",
+            "X-Powered-By": "Edge-Web-Intel-API/1.1.2",
+            ...CORS_HEADERS
+          }
+        });
+        if (cacheKey) {
+          try { await edgeCache.put(cacheKey, res.clone()); } catch {}
+        }
+        return res;
       }
       if (p === "/v1/rss") {
         return jsonResponse(await parseRssFeed(params.url, { keyword: params.keyword, limit: params.limit }));
