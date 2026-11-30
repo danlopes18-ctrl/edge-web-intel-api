@@ -148,9 +148,19 @@ try {
   const ghSearch = await ghSearchRes.json();
   assert.ok(["tier3_llms_txt", "tier4_edge_html_to_markdown"].includes(ghSearch.source_tier));
   assert.ok(ghSearch.chunks.length >= 1 && ghSearch.total_estimated_tokens > 0);
-  console.log(`PASS 10/10: /v1/agent-search (Cloudflare=${cfSearch.source_tier} [${cfSearch.chunks.length} chunks, ${cfSearch.total_estimated_tokens} tok] | Storefront=${ghSearch.source_tier} [${ghSearch.chunks.length} chunks, ${ghSearch.total_estimated_tokens} tok])`);
+  console.log(`PASS 10/11: /v1/agent-search (Cloudflare=${cfSearch.source_tier} [${cfSearch.chunks.length} chunks, ${cfSearch.total_estimated_tokens} tok] | Storefront=${ghSearch.source_tier} [${ghSearch.chunks.length} chunks, ${ghSearch.total_estimated_tokens} tok])`);
 
-  console.log("\nALL_10_EDGE_API_QA_TESTS_PASSED!");
+  // 11. Zero-5xx Target Failure Guard (422 on unreachable target + empty-body POST with query params)
+  const badTargetRes = await fetch(`${base}/v1/audit?url=${encodeURIComponent("https://nonexistent-edge-qa-domain-2026.invalid/")}`, { headers: authHeaders });
+  assert.equal(badTargetRes.status, 422, `Expected 422 (4xx, never 5xx) on unreachable target, got ${badTargetRes.status}`);
+  const emptyPostRes = await fetch(`${base}/v1/audit?url=${encodeURIComponent("https://danlopes18-ctrl.github.io/")}`, {
+    method: "POST",
+    headers: authHeaders
+  });
+  assert.equal(emptyPostRes.status, 200, `Expected 200 on empty-body POST with query params, got ${emptyPostRes.status}`);
+  console.log("PASS 11/11: Zero-5xx Target Failure Guard (unreachable target -> 422, empty-body POST -> 200)");
+
+  console.log("\nALL_11_EDGE_API_QA_TESTS_PASSED!");
 } finally {
   server.close();
 }

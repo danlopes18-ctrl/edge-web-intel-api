@@ -70,7 +70,7 @@ export function isPrivateIpString(host) {
 }
 
 export class HttpError extends Error {
-  constructor(message, status = 502, upstreamStatus = null) {
+  constructor(message, status = 422, upstreamStatus = null) {
     super(message);
     this.name = "HttpError";
     this.status = status;
@@ -118,15 +118,18 @@ export function assertUpstreamOk(res) {
     throw new HttpError(`Target URL not found (upstream HTTP ${status}).`, 404, status);
   }
   if (status === 408 || status === 504) {
-    throw new HttpError(`Upstream target timed out (HTTP ${status}).`, 504, status);
+    throw new HttpError(`Target URL timed out (upstream HTTP ${status}).`, 408, status);
+  }
+  if (status === 429) {
+    throw new HttpError(`Target site rate-limited the request (upstream HTTP 429).`, 429, 429);
   }
   if (status === 530 || status === 523 || status === 522 || status === 521 || status === 520) {
-    throw new HttpError(`Target host could not be reached (upstream HTTP ${status}).`, 502, status);
+    throw new HttpError(`Target host could not be reached (upstream HTTP ${status}).`, 422, status);
   }
-  if (status === 401 || status === 403 || status === 429) {
-    throw new HttpError(`Target site denied access (upstream HTTP ${status}).`, 502, status);
+  if (status === 401 || status === 403) {
+    throw new HttpError(`Target site denied automated access (upstream HTTP ${status}).`, 422, status);
   }
-  throw new HttpError(`Failed to fetch target URL (upstream HTTP ${status || "unknown"}).`, 502, status || null);
+  throw new HttpError(`Target URL returned upstream HTTP ${status || "unknown"} and could not be processed.`, 422, status || null);
 }
 
 export async function safeFetch(rawUrl, opts = {}) {
@@ -167,9 +170,9 @@ export async function safeFetch(rawUrl, opts = {}) {
       res = await fetch(current.toString(), fetchInit);
     } catch (err) {
       if (err?.name === "AbortError") {
-        throw new HttpError(`Upstream request timed out after ${timeoutMs}ms.`, 504);
+        throw new HttpError(`Target URL request timed out after ${timeoutMs}ms.`, 408);
       }
-      throw new HttpError(`Target host could not be reached: ${err?.message || "network error"}`, 502);
+      throw new HttpError(`Target host could not be reached: ${err?.message || "network error"}`, 422);
     } finally {
       clearTimeout(timer);
     }
@@ -211,5 +214,5 @@ export async function safeFetch(rawUrl, opts = {}) {
     const text = new TextDecoder("utf-8", { fatal: false }).decode(merged);
     return { response: res, finalUrl: current.toString(), text, byteLength: merged.byteLength };
   }
-  throw new HttpError("Too many redirects.", 502);
+  throw new HttpError("Target URL caused too many redirects.", 422);
 }

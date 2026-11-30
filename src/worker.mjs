@@ -57,11 +57,14 @@ function checkAuth(request, env = {}) {
 async function readParams(request, urlObj) {
   const params = Object.fromEntries(urlObj.searchParams.entries());
   if (request.method === "POST") {
-    try {
-      const body = await request.json();
-      if (body && typeof body === "object") Object.assign(params, body);
-    } catch {
-      throw new Error("Invalid JSON request body.");
+    const raw = (await request.text()).trim();
+    if (raw) {
+      try {
+        const body = JSON.parse(raw);
+        if (body && typeof body === "object") Object.assign(params, body);
+      } catch {
+        throw new Error("Invalid JSON request body.");
+      }
     }
   }
   return params;
@@ -110,7 +113,7 @@ export default {
       });
     }
     if (p === "/health") {
-      return jsonResponse({ ok: true, service: "edge-web-intel-api", version: "1.1.0", endpoints: 7, timestamp: new Date().toISOString() });
+      return jsonResponse({ ok: true, service: "edge-web-intel-api", version: "1.1.1", endpoints: 7, timestamp: new Date().toISOString() });
     }
     if (p === "/openapi.json") {
       return jsonResponse(buildOpenApiSpec(urlObj.origin));
@@ -153,9 +156,9 @@ export default {
       return jsonResponse({ error: `Route not found: ${p}`, docs: "/openapi.json" }, 404);
     } catch (err) {
       const msg = err?.message || "Unexpected error";
-      const status = Number.isInteger(err?.status) && err.status >= 400 && err.status <= 599
+      const status = Number.isInteger(err?.status) && err.status >= 400 && err.status <= 499
         ? err.status
-        : (/SSRF blocked|Missing|Invalid|Unsupported/i.test(msg) ? 400 : 502);
+        : (/SSRF blocked|Missing|Invalid|Unsupported/i.test(msg) ? 400 : 422);
       const payload = { error: msg };
       if (Number.isInteger(err?.upstreamStatus)) payload.upstreamStatus = err.upstreamStatus;
       return jsonResponse(payload, status);

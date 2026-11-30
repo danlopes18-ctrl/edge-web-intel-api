@@ -213,8 +213,11 @@ export async function inspectGithubOrg(orgInput, githubToken = "") {
   if (profRes.response.status === 404) {
     throw new HttpError(`GitHub user or organization '${org}' not found.`, 404, 404);
   }
+  if (profRes.response.status === 403 || profRes.response.status === 429) {
+    throw new HttpError(`GitHub API rate limit reached (upstream HTTP ${profRes.response.status}) for '${org}'. Retry shortly.`, 429, profRes.response.status);
+  }
   if (profRes.response.status !== 200) {
-    throw new HttpError(`GitHub lookup failed (HTTP ${profRes.response.status}) for '${org}'.`, 502, profRes.response.status);
+    throw new HttpError(`GitHub lookup could not be processed (upstream HTTP ${profRes.response.status}) for '${org}'.`, 422, profRes.response.status);
   }
 
   const profile = JSON.parse(profRes.text);
