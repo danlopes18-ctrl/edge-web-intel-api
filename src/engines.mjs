@@ -257,13 +257,17 @@ async function scrapeGithubOrgFallback(org, t0) {
   };
 }
 
-export async function inspectGithubOrg(orgInput, githubToken = "") {
-  const t0 = Date.now();
-  const org = String(orgInput || "")
+export function normalizeGithubOrg(orgInput) {
+  return String(orgInput || "")
     .trim()
     .replace(/^https?:\/\/github\.com\//i, "")
     .split("/")[0]
     .replace(/[^a-zA-Z0-9-]/g, "");
+}
+
+export async function inspectGithubOrg(orgInput, githubToken = "") {
+  const t0 = Date.now();
+  const org = normalizeGithubOrg(orgInput);
   if (!org) throw new HttpError("Missing or invalid 'org' parameter.", 400);
 
   const headers = { Accept: "application/vnd.github+json" };

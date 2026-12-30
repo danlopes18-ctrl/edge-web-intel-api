@@ -4,4 +4,11 @@ compatibility_date = "2026-11-01"
 
 [vars]
 API_ENVIRONMENT = "production"
-# Set secrets via `wrangler secret put RAPIDAPI_PROXY_SECRET` and/or `wrangler secret put API_BEARER_KEY`
+X402_NETWORK = "base"
+X402_FACILITATOR_URL = "https://x402.org/facilitator"
+# Set API keys via:
+#   npx wrangler secret put RAPIDAPI_PROXY_SECRET
+#   npx wrangler secret put API_BEARER_KEY
+# Activate autonomous x402 USDC micro-payments (Base + optional Solana) via:
+#   npx wrangler secret put X402_PAY_TO
+#   npx wrangler secret put X402_SOLANA_PAY_TO
