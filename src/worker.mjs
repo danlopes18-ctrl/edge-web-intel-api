@@ -496,6 +496,46 @@ export default {
     if (p === "/.well-known/x402.json") {
       return jsonResponse(buildWellKnownX402Manifest(publicBase, env), 200, { "Cache-Control": "public, max-age=300" });
     }
+    if (p === "/.well-known/ai-catalog.json") {
+      const hostName = new URL(publicBase).hostname;
+      return jsonResponse({
+        specVersion: "1.0",
+        host: {
+          displayName: "Edge Web Intelligence API & MCP",
+          identifier: `did:web:${hostName}`,
+          documentationUrl: "https://github.com/danlopes18-ctrl/edge-web-intel-api"
+        },
+        entries: [
+          {
+            identifier: `urn:air:${hostName}:edge-web-intel:mcp`,
+            displayName: "Edge Web Intelligence & AI Agent Search MCP",
+            type: "application/mcp-server-card+json",
+            url: `${publicBase}/mcp/server-card.json`,
+            description: "7 sub-second, zero-browser, SSRF-shielded web intelligence tools on Cloudflare Edge: AI Agent Readiness audit, 4-tier cascade BM25 search, LLM Markdown extraction, tech/security audit, GitHub org velocity, RSS feeds & B2B contacts.",
+            tags: ["web-scraping", "search", "markdown", "rag", "b2b", "github", "rss", "mcp"],
+            updatedAt: "2026-12-30T00:00:00Z"
+          }
+        ]
+      }, 200, { "Cache-Control": "public, max-age=300" });
+    }
+    if (p === "/mcp/server-card.json") {
+      return jsonResponse({
+        $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+        name: "io.github.danlopes18-ctrl/edge-web-intel-api",
+        version: "1.2.0",
+        title: "Edge Web Intelligence & AI Agent Search MCP",
+        description: "7 zero-browser, SSRF-shielded web intelligence tools on Cloudflare Edge (Agent Readiness, Cascade Search, Markdown, Audit, GitHub Org, RSS, B2B Contacts).",
+        websiteUrl: "https://mcpize.com/mcp/edge-web-intel-api",
+        repositoryUrl: "https://github.com/danlopes18-ctrl/edge-web-intel-api",
+        remotes: [
+          {
+            type: "streamable-http",
+            url: `${publicBase}/mcp`,
+            supportedProtocolVersions: ["2025-06-18"]
+          }
+        ]
+      }, 200, { "Cache-Control": "public, max-age=300" });
+    }
     if (p === "/mcp") {
       return await handleMcpRequest(request, urlObj, env);
     }

@@ -22,7 +22,7 @@ import { build402Payload, isX402Configured } from "./src/x402.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "0.0.0.0";
-const PUBLIC_ROUTES = new Set(["/", "/health", "/openapi.json", "/.well-known/x402.json", "/mcp"]);
+const PUBLIC_ROUTES = new Set(["/", "/health", "/openapi.json", "/.well-known/x402.json", "/.well-known/ai-catalog.json", "/mcp/server-card.json", "/mcp"]);
 
 export async function nodeDnsLookup(hostname) {
   const clean = String(hostname || "").replace(/^\[|\]$/g, "").trim();
